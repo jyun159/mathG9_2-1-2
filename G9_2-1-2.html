@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>求圓心角</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 音效庫 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <!-- 引入指定的字型 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* 設定全頁字型與基本樣式 */
+        body {
+            font-family: "Chiron GoRound TC", sans-serif;
+            font-weight: 400;
+        }
+        /* 螢光筆效果 */
+        .highlight {
+            background: linear-gradient(to top, #fef08a 60%, transparent 60%);
+            padding: 0 0.2rem;
+            font-weight: 600;
+        }
+        /* 步驟容器的過渡效果 */
+        .step-container {
+            transition: all 0.5s ease-in-out;
+        }
+        /* 鎖定狀態的樣式 */
+        .step-locked {
+            opacity: 0.4;
+            pointer-events: none;
+            background-color: #f3f4f6;
+        }
+        .step-completed {
+            background-color: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+        /* 回饋訊息的樣式 */
+        .feedback-message {
+            transition: opacity 0.3s;
+            padding: 0.75rem 1.25rem;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            border: 1px solid transparent;
+            display: inline-block;
+        }
+        .feedback-correct {
+            background-color: #d1fae5;
+            color: #065f46;
+            border-color: #6ee7b7;
+        }
+        .feedback-incorrect {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border-color: #fca5a5;
+        }
+        /* 輸入框樣式 */
+        .answer-input {
+            text-align: center;
+            font-size: 1.125rem;
+            border-radius: 0.375rem;
+            border: 2px solid #d1d5db;
+            padding: 0.5rem;
+            width: 100px;
+        }
+        .answer-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+        }
+        /* 題庫導覽按鈕 */
+        .nav-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+            cursor: pointer;
+        }
+        .nav-btn.active {
+            background-color: #3b82f6;
+            color: white;
+            border-color: #1d4ed8;
+        }
+        .nav-btn:not(.active) {
+            background-color: #e5e7eb;
+            color: #4b5563;
+        }
+    </style>
+</head>
+<body class="bg-blue-50 flex items-center justify-center min-h-screen p-2 sm:p-4">
+    <div class="w-full max-w-2xl bg-white rounded-2xl shadow-lg p-4 sm:p-6 md:p-8">
+
+        <!-- 標題 -->
+        <div class="text-center mb-6">
+            <h1 id="main-title" class="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-800">求扇形的圓心角</h1>
+            <p class="text-slate-500 mt-2 text-base sm:text-lg">互動式解題練習</p>
+        </div>
+
+        <!-- 題庫導覽 -->
+        <div id="question-nav" class="flex justify-center items-center flex-wrap gap-3 mb-6 border-b pb-4">
+            <!-- Nav buttons will be inserted by JS -->
+        </div>
+
+        <!-- 題目區塊 -->
+        <div class="bg-slate-100 p-4 sm:p-5 rounded-lg mb-8">
+            <p id="prompt-text" class="text-slate-700 leading-relaxed text-base sm:text-lg">
+                <!-- Question prompt will be loaded here -->
+            </p>
+        </div>
+        
+        <!-- 步驟一：填寫條件 (共用) -->
+        <div id="step1" class="step-container p-4 sm:p-5 border rounded-lg mb-6">
+            <h3 class="font-bold text-xl text-slate-700 mb-2 text-center">第 1 步：確認已知條件</h3>
+            <div class="flex justify-center mb-4">
+                 <svg width="200" height="200" viewBox="0 0 120 120" class="rounded-lg">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="#d1d5db" stroke-width="1.5"/>
+                    <path d="M 60 60 L 60 10 A 50 50 0 0 1 110 60 Z" fill="#a5f3fc" stroke="#0891b2" stroke-width="2"/>
+                    <circle cx="60" cy="60" r="2.5" fill="#333"/>
+                    <text x="56" y="55" font-size="8" fill="#333" font-weight="bold">O</text>
+                    <text x="85" y="30" font-size="10" fill="#333" font-weight="bold">x = ?</text>
+                    <text x="85" y="65" font-size="10" fill="#333" font-weight="bold">r</text>
+                 </svg>
+            </div>
+            <p class="text-base text-slate-500 mb-4 text-center">請先根據題目描述，在下方填入已知的數字。</p>
+            <div class="flex justify-center items-center flex-wrap gap-4">
+                <div class="flex items-center gap-2">
+                    <label for="s1_1" id="s1_label_1" class="font-semibold text-slate-600">扇形面積 =</label>
+                    <input id="s1_1" type="number" class="answer-input">
+                    <span id="s1_unit_1" class="font-semibold text-slate-600">π 平方公分</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="s1_2" class="font-semibold text-slate-600">半徑 =</label>
+                    <input id="s1_2" type="number" class="answer-input">
+                     <span class="font-semibold text-slate-600">公分</span>
+                </div>
+            </div>
+            <div class="text-center mt-6">
+                <button id="check-s1-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">確認條件</button>
+                <div id="feedback-s1" class="feedback-message-container h-12 mt-2"></div>
+            </div>
+        </div>
+
+        <!-- 解題路徑 1: 從面積求解 -->
+        <div id="solver-steps-area" class="space-y-4 step-locked" style="display: none;">
+            <!-- 步驟二：計算圓面積 -->
+            <div id="step2_area" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 2 步：計算完整圓面積</h3>
+                <p class="text-base text-slate-500 mb-4">首先，我們需要知道這個扇形所在的<span class="highlight">完整圓形面積</span>是多少。<br>提示：圓面積 = π × 半徑²</p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <input id="s2_area_1" type="number" class="answer-input">
+                    <span class="font-bold text-xl text-slate-600">π 平方公分</span>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s2_area-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">檢查答案</button>
+                    <div id="feedback-s2_area" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+            <!-- 步驟三：計算面積比例 -->
+            <div id="step3_area" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 3 步：計算面積比例 (最簡分數)</h3>
+                <p class="text-base text-slate-500 mb-4">接著，計算<span class="highlight">扇形面積佔圓面積的比例</span>。<br>提示：比例 = 扇形面積 / 圓面積</p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <input id="s3_area_1" type="number" class="answer-input w-24">
+                    <span class="font-bold text-xl text-slate-600"> / </span>
+                    <input id="s3_area_2" type="number" class="answer-input w-24">
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s3_area-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">檢查答案</button>
+                    <div id="feedback-s3_area" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+            <!-- 步驟四：求出圓心角 -->
+            <div id="step4_area" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 4 步：求出圓心角</h3>
+                <p class="text-base text-slate-500 mb-4">最後，將算出的比例乘以 360°，就可以得到<span class="highlight">扇形的圓心角</span>。<br>提示：圓心角 = 360° × 比例</p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <input id="s4_area_1" type="number" class="answer-input">
+                    <span class="font-bold text-xl text-slate-600">° (度)</span>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s4_area-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">提交最終答案</button>
+                    <div id="feedback-s4_area" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 解題路徑 2: 從弧長求解 -->
+        <div id="solver-steps-arc" class="space-y-4 step-locked" style="display: none;">
+            <!-- 步驟二：計算圓周長 -->
+            <div id="step2_arc" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 2 步：計算完整圓周長</h3>
+                <p class="text-base text-slate-500 mb-4">首先，我們需要知道這段弧所在的<span class="highlight">完整圓形周長</span>是多少。<br>提示：圓周長 = 2 × π × 半徑</p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <input id="s2_arc_1" type="number" class="answer-input">
+                    <span class="font-bold text-xl text-slate-600">π 公分</span>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s2_arc-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">檢查答案</button>
+                    <div id="feedback-s2_arc" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+            <!-- 步驟三：計算弧長比例 -->
+            <div id="step3_arc" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 3 步：計算弧長比例 (最簡分數)</h3>
+                <p class="text-base text-slate-500 mb-4">接著，計算<span class="highlight">弧長佔圓周長的比例</span>。<br>提示：比例 = 弧長 / 圓周長</p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <input id="s3_arc_1" type="number" class="answer-input w-24">
+                    <span class="font-bold text-xl text-slate-600"> / </span>
+                    <input id="s3_arc_2" type="number" class="answer-input w-24">
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s3_arc-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">檢查答案</button>
+                    <div id="feedback-s3_arc" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+            <!-- 步驟四：求出圓心角 -->
+            <div id="step4_arc" class="step-container p-4 sm:p-5 border rounded-lg">
+                <h3 class="font-bold text-xl text-slate-700 mb-2">第 4 步：求出圓心角</h3>
+                <p class="text-base text-slate-500 mb-4">最後，將算出的比例乘以 360°，就可以得到<span class="highlight">扇形的圓心角</span>。<br>提示：圓心角 = 360° × 比例</p>
+                <div class="flex items-center justify-center flex-wrap gap-2 bg-slate-100 p-4 rounded-md">
+                    <input id="s4_arc_1" type="number" class="answer-input">
+                    <span class="font-bold text-xl text-slate-600">° (度)</span>
+                </div>
+                <div class="text-center mt-4">
+                    <button id="check-s4_arc-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">提交最終答案</button>
+                    <div id="feedback-s4_arc" class="feedback-message-container h-12 mt-2"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 完成訊息 -->
+        <div id="completion-message" class="text-center mt-8 p-6 bg-green-100 border-2 border-green-400 rounded-lg hidden">
+            <h2 class="text-2xl sm:text-3xl font-bold text-green-700">恭喜你，完全答對了！</h2>
+            <p class="mt-2 text-green-600 text-lg">你真是個幾何小高手！繼續加油～</p>
+            <button id="reset-btn" class="mt-4 bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg transition-colors text-lg">再做一次</button>
+        </div>
+
+        <footer class="text-center text-gray-400 text-sm mt-8">
+            © 2025 互動學習
+        </footer>
+    </div>
+
+    <script>
+        const questions = [
+            { // 第 1 題
+                type: 'area',
+                prompt: '<strong>題目：</strong>已知一扇形的面積為 <span class="highlight">16π</span> 平方公分，半徑為 <span class="highlight">8</span> 公分，求此扇形的圓心角。',
+                answers: {
+                    step1: { s1_1: "16", s1_2: "8" },
+                    step2_area: { s2_area_1: "64" },
+                    step3_area: { s3_area_1: "1", s3_area_2: "4" },
+                    step4_area: { s4_area_1: "90" }
+                }
+            },
+            { // 第 2 題
+                type: 'area',
+                prompt: '<strong>題目：</strong>已知一扇形的面積為 <span class="highlight">6π</span> 平方公分，半徑為 <span class="highlight">4</span> 公分，求此扇形的圓心角。',
+                answers: {
+                    step1: { s1_1: "6", s1_2: "4" },
+                    step2_area: { s2_area_1: "16" },
+                    step3_area: { s3_area_1: "3", s3_area_2: "8" },
+                    step4_area: { s4_area_1: "135" }
+                }
+            },
+            { // 第 3 題
+                type: 'area',
+                prompt: '<strong>題目：</strong>已知一扇形的面積為 <span class="highlight">60π</span> 平方公分，半徑為 <span class="highlight">10</span> 公分，求此扇形的圓心角。',
+                answers: {
+                    step1: { s1_1: "60", s1_2: "10" },
+                    step2_area: { s2_area_1: "100" },
+                    step3_area: { s3_area_1: "3", s3_area_2: "5" },
+                    step4_area: { s4_area_1: "216" }
+                }
+            },
+            { // 第 4 題
+                type: 'arc',
+                prompt: '<strong>題目：</strong>已知半徑為 <span class="highlight">20</span> 公分的圓中，有一弧長為 <span class="highlight">8π</span> 公分，求此弧所對應的圓心角。',
+                answers: {
+                    step1: { s1_1: "8", s1_2: "20" },
+                    step2_arc: { s2_arc_1: "40" },
+                    step3_arc: { s3_arc_1: "1", s3_arc_2: "5" },
+                    step4_arc: { s4_arc_1: "72" }
+                }
+            }
+        ];
+        let currentQuestionIndex = 0;
+
+        const dom = {
+            completion: document.getElementById('completion-message'),
+            promptText: document.getElementById('prompt-text'),
+            questionNav: document.getElementById('question-nav'),
+            s1: {
+                label: document.getElementById('s1_label_1'),
+                unit: document.getElementById('s1_unit_1'),
+            },
+            solvers: {
+                area: document.getElementById('solver-steps-area'),
+                arc: document.getElementById('solver-steps-arc'),
+            }
+        };
+
+        let soundsReady = false;
+        const correctSound = new Tone.Synth().toDestination();
+        const incorrectSound = new Tone.Synth().toDestination();
+
+        function playCorrectSound() {
+            if (soundsReady) correctSound.triggerAttackRelease("G5", "16n", Tone.now());
+        }
+
+        function playIncorrectSound() {
+            if (soundsReady) incorrectSound.triggerAttackRelease("A2", "8n", Tone.now());
+        }
+
+        function getStepContainer(stepKey) {
+            return document.getElementById('step' + stepKey);
+        }
+
+        function showFeedback(stepKey, message, isCorrect) {
+            document.querySelectorAll('.feedback-message-container').forEach(el => el.innerHTML = '');
+            const feedbackContainer = document.getElementById(`feedback-s${stepKey}`);
+            if (feedbackContainer) {
+                feedbackContainer.innerHTML = `<div class="feedback-message ${isCorrect ? 'feedback-correct' : 'feedback-incorrect'}">${message}</div>`;
+                setTimeout(() => {
+                    if (feedbackContainer.innerHTML.includes(message)) {
+                        feedbackContainer.innerHTML = '';
+                    }
+                }, 3000);
+            }
+        }
+        
+        function setStepState(stepKey, state) {
+            const step = getStepContainer(stepKey);
+            if (!step) return;
+            
+            step.classList.remove('step-locked', 'step-completed');
+            const inputs = step.querySelectorAll('input');
+            const buttons = step.querySelectorAll('button');
+
+            if (state === 'locked') {
+                step.classList.add('step-locked');
+                inputs.forEach(input => input.disabled = true);
+                buttons.forEach(button => button.disabled = true);
+            } else if (state === 'completed') {
+                step.classList.add('step-completed');
+                inputs.forEach(input => input.disabled = true);
+                buttons.forEach(button => button.disabled = true);
+            } else { // 'active'
+                step.classList.remove('step-locked');
+                inputs.forEach(input => input.disabled = false);
+                buttons.forEach(button => button.disabled = false);
+                const firstInput = step.querySelector('input:not([disabled])');
+                if (firstInput) firstInput.focus();
+            }
+        }
+        
+        function checkStep(stepKey) {
+            const answerKey = `step${stepKey}`;
+            const correctAnswers = questions[currentQuestionIndex].answers[answerKey];
+            let allCorrect = true;
+
+            for (const inputId in correctAnswers) {
+                const inputEl = document.getElementById(inputId);
+                if (!inputEl || inputEl.value.trim() !== correctAnswers[inputId]) {
+                    allCorrect = false;
+                    break;
+                }
+            }
+
+            if (allCorrect) {
+                playCorrectSound();
+                const isLastStep = stepKey.startsWith('4');
+                showFeedback(stepKey, isLastStep ? "恭喜完成！" : "太棒了！繼續加油～", true);
+                
+                setStepState(stepKey, 'completed');
+
+                const currentType = questions[currentQuestionIndex].type;
+                const nextStepMap = {
+                    area: { '1': '2_area', '2_area': '3_area', '3_area': '4_area' },
+                    arc: { '1': '2_arc', '2_arc': '3_arc', '3_arc': '4_arc' }
+                };
+                
+                const nextStepKey = nextStepMap[currentType][stepKey];
+
+                if (nextStepKey) {
+                    if (stepKey === '1') {
+                        dom.solvers[currentType].classList.remove('step-locked');
+                    }
+                    setStepState(nextStepKey, 'active');
+                }
+                
+                if (isLastStep) {
+                    dom.completion.classList.remove('hidden');
+                    dom.completion.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            } else {
+                playIncorrectSound();
+                showFeedback(stepKey, '答案好像不太對喔，再檢查一下！', false);
+            }
+        }
+
+        function resetCurrentQuestion() {
+            dom.completion.classList.add('hidden');
+            
+            const allSteps = ['1', '2_area', '3_area', '4_area', '2_arc', '3_arc', '4_arc'];
+            allSteps.forEach(key => {
+                const step = getStepContainer(key);
+                if (step) {
+                    step.classList.remove('step-completed');
+                    step.querySelectorAll('input').forEach(input => {
+                        input.value = '';
+                    });
+                }
+            });
+            
+            document.querySelectorAll('.feedback-message-container').forEach(el => el.innerHTML = '');
+            
+            dom.solvers.area.classList.add('step-locked');
+            dom.solvers.arc.classList.add('step-locked');
+
+            setStepState('1', 'active');
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        
+        function loadQuestion(index) {
+            currentQuestionIndex = index;
+            const qd = questions[index];
+            dom.promptText.innerHTML = qd.prompt;
+            
+            // Hide all solvers first
+            dom.solvers.area.style.display = 'none';
+            dom.solvers.arc.style.display = 'none';
+
+            // Configure Step 1 and show the correct solver
+            if (qd.type === 'area') {
+                dom.s1.label.textContent = '扇形面積 =';
+                dom.s1.unit.textContent = 'π 平方公分';
+                dom.solvers.area.style.display = 'block';
+            } else if (qd.type === 'arc') {
+                dom.s1.label.textContent = '弧長 =';
+                dom.s1.unit.textContent = 'π 公分';
+                dom.solvers.arc.style.display = 'block';
+            }
+
+            document.querySelectorAll('#question-nav .nav-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', i === index);
+            });
+
+            resetCurrentQuestion();
+        }
+
+        function initialize() {
+            questions.forEach((q, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'nav-btn';
+                btn.innerText = `第 ${i + 1} 題`;
+                btn.onclick = () => loadQuestion(i);
+                dom.questionNav.appendChild(btn);
+            });
+
+            // General listener
+            document.getElementById('check-s1-btn').onclick = () => checkStep('1');
+            document.getElementById('reset-btn').onclick = resetCurrentQuestion;
+
+            // Area path listeners
+            document.getElementById('check-s2_area-btn').onclick = () => checkStep('2_area');
+            document.getElementById('check-s3_area-btn').onclick = () => checkStep('3_area');
+            document.getElementById('check-s4_area-btn').onclick = () => checkStep('4_area');
+            
+            // Arc path listeners
+            document.getElementById('check-s2_arc-btn').onclick = () => checkStep('2_arc');
+            document.getElementById('check-s3_arc-btn').onclick = () => checkStep('3_arc');
+            document.getElementById('check-s4_arc-btn').onclick = () => checkStep('4_arc');
+
+            const startAudio = async () => {
+                if (!soundsReady && Tone.context.state !== 'running') {
+                    await Tone.start();
+                    soundsReady = true;
+                }
+                document.body.removeEventListener('click', startAudio);
+            };
+            document.body.addEventListener('click', startAudio);
+
+            document.querySelectorAll('.step-container').forEach(container => {
+                container.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter') {
+                        const checkButton = container.querySelector('button');
+                        if (checkButton && !checkButton.disabled) {
+                            checkButton.click();
+                        }
+                    }
+                });
+            });
+            
+            loadQuestion(0);
+        }
+
+        document.addEventListener('DOMContentLoaded', initialize);
+    </script>
+</body>
+</html>
+
